@@ -4,7 +4,7 @@
 // a real fight looks like and the same seed always gives the same frame.
 
 import { FIELD, STEP } from './config.js';
-import { EVENT_KO, EVENT_ROUND_END } from './world.js';
+import { EVENT_BLOCK, EVENT_HEAVY, EVENT_HIT, EVENT_KO, EVENT_ROUND_END } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 4;
@@ -64,11 +64,56 @@ export function autopilotStep(world, random, skill0, skill1) {
 }
 
 /**
- * Set `world` to the named scene (start, play or end; any other name is start)
+ * Set `world` to the named scene (start, clash, blast, block, play or end)
  * and return the screen to draw over it and the banner to show.
  */
 export function stageShot(name, world, random) {
   world.reset();
+  if (name === 'clash') {
+    // Mid-fight clash: fight until the first clean hit lands with both
+    // fighters on the ground, then hold the frame — spark, damage number,
+    // both fighters at jab range.
+    for (let index = 0; index < 30 / STEP; index += 1) {
+      const events = autopilotStep(world, random, 0.9, 0.9);
+      const grounded = world.state.fighters[0].onGround && world.state.fighters[1].onGround;
+      if (grounded && (events & (EVENT_HIT | EVENT_HEAVY))) break;
+      if (events & EVENT_ROUND_END) break;
+    }
+    for (let index = 0; index < 2; index += 1) autopilotStep(world, random, 0.9, 0.9);
+    return { screen: SCREEN_PLAY, banner: null, cpu: false };
+  }
+  if (name === 'blast') {
+    // Long-range meter blast, caught mid-flight between the fighters.
+    const f0 = world.state.fighters[0];
+    const f1 = world.state.fighters[1];
+    f0.x = 340;
+    f1.x = 940;
+    f0.meter = 100;
+    const take = (pad, move) => {
+      const n = pad[move];
+      if (n > 0) pad[move] -= 1;
+      return n;
+    };
+    for (let index = 0; index < 1.2 / STEP; index += 1) {
+      world.step(STEP, { p1: {}, p2: {} }, () => 0);
+    }
+    world.step(STEP, { p1: { blast: 1 }, p2: {} }, take);
+    for (let index = 0; index < 120; index += 1) {
+      world.step(STEP, { p1: {}, p2: {} }, () => 0);
+      const p = world.state.projectiles[0];
+      if (p && p.x > 480) break;
+    }
+    return { screen: SCREEN_PLAY, banner: null, cpu: false };
+  }
+  if (name === 'block') {
+    // A blocked blow: the defender holds the block, blue block spark showing.
+    for (let index = 0; index < 30 / STEP; index += 1) {
+      const events = autopilotStep(world, random, 0.9, 0.9);
+      if (events & EVENT_BLOCK) break;
+      if (events & EVENT_ROUND_END) break;
+    }
+    return { screen: SCREEN_PLAY, banner: null, cpu: false };
+  }
   if (name !== 'play' && name !== 'end') {
     for (let index = 0; index < START_SECONDS / STEP; index += 1) {
       world.step(STEP, { p1: {}, p2: {} }, () => 0);

@@ -134,6 +134,14 @@ export function createWorld(random) {
     });
   }
 
+  /** A big move-name callout above the attacker, so the move reads at a glance. */
+  function addLabel(x, y, height, value, color) {
+    particles.push({
+      kind: 'label', x, y: y - height - 46, vx: 0, vy: -45,
+      life: 0.55, maxLife: 0.55, size: 32, color, text: value,
+    });
+  }
+
   function bodyBox(f) {
     return { x: f.x - f.def.width / 2, y: f.y - f.def.height, w: f.def.width, h: f.def.height };
   }
@@ -153,7 +161,8 @@ export function createWorld(random) {
       defender.blockstun = 8;
       defender.state = 'block';
       defender.stateFrame = 0;
-      addSpark(defender.x - defender.facing * defender.def.width * 0.6, defender.y - defender.def.height * 0.6, '#7fd4ff', 6);
+      addSpark(defender.x - defender.facing * defender.def.width * 0.6, defender.y - defender.def.height * 0.6, '#7fd4ff', 14);
+      addLabel(defender.x, defender.y, defender.def.height, 'BLOCKED!', '#7fd4ff');
       events |= EVENT_BLOCK;
       return events;
     }
@@ -176,6 +185,7 @@ export function createWorld(random) {
     const hy = defender.y - defender.def.height * 0.55;
     addSpark(hx, hy, move.damage >= 8 ? '#ffb454' : '#ffe066', move.damage >= 8 ? 12 : 8);
     addNumber(defender.x, defender.y, damage, move.damage >= 8 ? '#ffb454' : '#f5efe6');
+    addLabel(attacker.x, attacker.y, attacker.def.height, move.label, attacker.def.primary);
     state.hitstop = move.damage >= 8 ? HITSTOP.heavy : HITSTOP.light;
     state.shake = move.damage >= 8 ? 7 : 3;
     events |= move.damage >= 8 ? EVENT_HEAVY : EVENT_HIT;
@@ -348,6 +358,10 @@ export function createWorld(random) {
     fighters[winnerIndex].roundsWon += 1;
     const loser = fighters[1 - winnerIndex];
     if (byKo) {
+      // The loser goes down on the ground, never floating mid-air.
+      loser.y = FIELD.groundY;
+      loser.vy = 0;
+      loser.onGround = true;
       loser.state = 'ko';
       loser.stateFrame = 0;
       state.hitstop = HITSTOP.ko;
@@ -440,6 +454,9 @@ export function createWorld(random) {
   function forceFinish(winnerIndex) {
     const loser = fighters[1 - winnerIndex];
     loser.health = 0;
+    loser.y = FIELD.groundY;
+    loser.vy = 0;
+    loser.onGround = true;
     loser.state = 'ko';
     fighters[winnerIndex].roundsWon = ROUNDS_TO_WIN;
     state.matchWinner = winnerIndex;
@@ -453,6 +470,9 @@ export function createWorld(random) {
   function forceRoundEnd(winnerIndex) {
     const loser = fighters[1 - winnerIndex];
     loser.health = 0;
+    loser.y = FIELD.groundY;
+    loser.vy = 0;
+    loser.onGround = true;
     loser.state = 'ko';
     fighters[winnerIndex].roundsWon = 1;
     state.winner = winnerIndex;

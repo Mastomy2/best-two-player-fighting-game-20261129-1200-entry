@@ -22,10 +22,10 @@ export const JUMP_SPEED = 820;
  * fighter's front, damage, knockback speed, hitstun frames and the meter it builds.
  */
 export const MOVES = {
-  jab:    { startup: 4,  active: 3,  recovery: 8,  reach: 78,  damage: 4,  knock: 140, hitstun: 12, meter: 8,  height: 26 },
-  kick:   { startup: 9,  active: 4,  recovery: 15, reach: 112, damage: 8,  knock: 260, hitstun: 18, meter: 12, height: 30 },
-  sweep:  { startup: 11, active: 4,  recovery: 20, reach: 100, damage: 6,  knock: 320, hitstun: 26, meter: 12, height: 18, knockdown: true },
-  blast:  { startup: 13, active: 2,  recovery: 18, reach: 0,   damage: 10, knock: 300, hitstun: 20, meter: 0,  height: 30, projectile: true, cost: 50 },
+  jab:    { startup: 4,  active: 3,  recovery: 8,  reach: 78,  damage: 4,  knock: 140, hitstun: 12, meter: 8,  height: 26, label: 'JAB!' },
+  kick:   { startup: 9,  active: 4,  recovery: 15, reach: 112, damage: 8,  knock: 260, hitstun: 18, meter: 12, height: 30, label: 'HEAVY KICK!' },
+  sweep:  { startup: 11, active: 4,  recovery: 20, reach: 100, damage: 6,  knock: 320, hitstun: 26, meter: 12, height: 18, knockdown: true, label: 'SWEEP!' },
+  blast:  { startup: 13, active: 2,  recovery: 18, reach: 0,   damage: 10, knock: 300, hitstun: 20, meter: 0,  height: 30, projectile: true, cost: 50, label: 'EMBER BLAST!' },
 };
 
 /** Hitstop: frames the whole fight freezes when a blow lands (feel). */
@@ -42,8 +42,8 @@ export const FIGHTERS = {
     hair: '#2b2118',
     walk: 330,
     jump: 860,
-    width: 64,
-    height: 148,
+    width: 92,
+    height: 212,
     damageTaken: 1.0,
   },
   bram: {
@@ -56,8 +56,8 @@ export const FIGHTERS = {
     hair: '#101820',
     walk: 285,
     jump: 780,
-    width: 78,
-    height: 162,
+    width: 108,
+    height: 232,
     damageTaken: 0.9,
   },
 };

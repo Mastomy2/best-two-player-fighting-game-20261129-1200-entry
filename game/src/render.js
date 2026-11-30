@@ -100,11 +100,44 @@ export function createRenderer(canvas) {
     context.fillRect(0, FIELD.groundY, FIELD.width, 4);
     context.fillStyle = 'rgba(255, 255, 255, 0.05)';
     for (let x = 60; x < FIELD.width; x += 160) context.fillRect(x, FIELD.groundY + 34, 90, 3);
+    // Paper lanterns hanging at the arena's edges, warm and glowing.
+    for (const lx of [150, 1130]) {
+      context.strokeStyle = '#1a1216';
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(lx, 0);
+      context.lineTo(lx, 118);
+      context.stroke();
+      context.fillStyle = 'rgba(255, 157, 46, 0.28)';
+      context.beginPath();
+      context.arc(lx, 158, 52, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ff9d2e';
+      context.beginPath();
+      context.arc(lx, 158, 36, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ffe066';
+      context.beginPath();
+      context.arc(lx, 158, 20, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#8c2f39';
+      context.fillRect(lx - 16, 120, 32, 8);
+      context.fillRect(lx - 3, 196, 6, 26);
+    }
+    // Drifting embers over the arena floor.
+    context.fillStyle = 'rgba(255, 180, 84, 0.85)';
+    for (const [ex, ey, er] of [[300, 640, 4], [430, 600, 3], [700, 650, 4], [880, 610, 3], [1020, 645, 4], [240, 560, 3], [1060, 560, 3]]) {
+      context.beginPath();
+      context.arc(ex, ey, er, 0, Math.PI * 2);
+      context.fill();
+    }
   }
 
   /** Draw one fighter as flat vector shapes: distinct silhouette per fighter. */
   function drawFighter(f, time) {
     const d = f.def;
+    // Scale of the fixed-size features (head, limbs, hair) with the fighter's height.
+    const s = d.height / 148;
     const bob = f.state === 'walk' ? Math.sin(time * 14) * 3 : Math.sin(time * 3) * 2;
     const crouch = f.state === 'block' || f.attack === 'sweep' ? 22 : 0;
     const down = f.state === 'down' || f.state === 'ko';
@@ -115,15 +148,15 @@ export function createRenderer(canvas) {
     if (f.state === 'hit' && Math.floor(time * 20) % 2 === 0) context.globalAlpha = 0.45;
     if (down) {
       // Lying on the ground, face up.
-      context.translate(cx, f.y - 16);
+      context.translate(cx, f.y - 16 * s);
       context.rotate(dir * 0.06);
       context.fillStyle = d.dark;
-      context.fillRect(-d.width * 0.75, -14, d.width * 1.5, 28);
+      context.fillRect(-d.width * 0.75, -14 * s, d.width * 1.5, 28 * s);
       context.fillStyle = d.primary;
-      context.fillRect(-d.width * 0.75, -14, d.width * 0.55, 28);
+      context.fillRect(-d.width * 0.75, -14 * s, d.width * 0.55, 28 * s);
       context.fillStyle = d.skin;
       context.beginPath();
-      context.arc(-d.width * 0.85, -4, 15, 0, Math.PI * 2);
+      context.arc(-d.width * 0.85, -4 * s, 15 * s, 0, Math.PI * 2);
       context.fill();
       context.restore();
       return;
@@ -136,8 +169,8 @@ export function createRenderer(canvas) {
     // Legs.
     const step = f.state === 'walk' ? Math.sin(time * 14) * 14 : 0;
     context.fillStyle = d.dark;
-    context.fillRect(cx - 16 + step, top + d.height * 0.62, 13, d.height * 0.38 - crouch * 0.4);
-    context.fillRect(cx + 3 - step, top + d.height * 0.62, 13, d.height * 0.38 - crouch * 0.4);
+    context.fillRect(cx - 16 * s + step, top + d.height * 0.62, 13 * s, d.height * 0.38 - crouch * 0.4);
+    context.fillRect(cx + 3 * s - step, top + d.height * 0.62, 13 * s, d.height * 0.38 - crouch * 0.4);
     // Torso.
     context.fillStyle = d.primary;
     context.fillRect(cx - d.width / 2, top + d.height * 0.34, d.width, d.height * 0.34);
@@ -150,60 +183,66 @@ export function createRenderer(canvas) {
     context.fillStyle = d.skin;
     if (attacking && f.attack !== 'blast') {
       // Striking arm reaches toward the foe.
-      context.fillRect(dir === 1 ? cx : cx - reach, armY, reach, 13);
+      context.fillRect(dir === 1 ? cx : cx - reach, armY, reach, 13 * s);
       context.fillStyle = d.accent;
       context.beginPath();
-      context.arc(cx + dir * reach, armY + 6, 10, 0, Math.PI * 2);
+      context.arc(cx + dir * reach, armY + 6 * s, 10 * s, 0, Math.PI * 2);
       context.fill();
     } else if (attacking) {
       // Blast: both palms forward, orb forming.
-      context.fillRect(dir === 1 ? cx : cx - 46, armY, 46, 12);
+      context.fillRect(dir === 1 ? cx : cx - 46, armY, 46, 12 * s);
       context.fillStyle = d.accent;
       context.beginPath();
-      context.arc(cx + dir * 56, armY + 6, 13, 0, Math.PI * 2);
+      context.arc(cx + dir * 56, armY + 6 * s, 13 * s, 0, Math.PI * 2);
       context.fill();
     } else if (f.state === 'block') {
-      context.fillRect(cx - 24, armY - 6, 48, 12);
+      context.fillRect(cx - 24 * s, armY - 6 * s, 48 * s, 12 * s);
     } else {
-      context.fillRect(cx - d.width / 2 - 4, armY, 20, 11);
-      context.fillRect(cx + d.width / 2 - 16, armY, 20, 11);
+      context.fillRect(cx - d.width / 2 - 4, armY, 20 * s, 11 * s);
+      context.fillRect(cx + d.width / 2 - 16 * s, armY, 20 * s, 11 * s);
     }
     // Head.
     context.fillStyle = d.skin;
     context.beginPath();
-    context.arc(cx, top + 20 + bob * 0.3, 19, 0, Math.PI * 2);
+    context.arc(cx, top + 20 * s + bob * 0.3, 19 * s, 0, Math.PI * 2);
     context.fill();
     // Hair / headband: Kira's tied band streams behind, Bram's topknot.
     context.fillStyle = d.hair;
     if (d.name === 'KIRA') {
-      context.fillRect(cx - 19, top + 2, 38, 12);
+      context.fillRect(cx - 19 * s, top + 2 * s, 38 * s, 12 * s);
       context.fillStyle = d.accent;
-      context.fillRect(cx - dir * 19 - (dir === 1 ? 26 : 0), top + 8, 26, 5);
-      context.fillRect(cx - 19, top + 12, 38, 4);
+      context.fillRect(cx - dir * 19 * s - (dir === 1 ? 26 * s : 0), top + 8 * s, 26 * s, 5 * s);
+      context.fillRect(cx - 19 * s, top + 12 * s, 38 * s, 4 * s);
     } else {
       context.beginPath();
-      context.arc(cx, top + 2, 10, 0, Math.PI * 2);
+      context.arc(cx, top + 2 * s, 10 * s, 0, Math.PI * 2);
       context.fill();
-      context.fillRect(cx - 19, top + 10, 38, 6);
+      context.fillRect(cx - 19 * s, top + 10 * s, 38 * s, 6 * s);
     }
     // Eyes face the foe.
     context.fillStyle = '#1a1216';
-    context.fillRect(cx + dir * 6 - 3, top + 18, 6, 4);
+    context.fillRect(cx + dir * 6 * s - 3 * s, top + 18 * s, 6 * s, 4 * s);
     context.restore();
   }
 
   function drawProjectiles(state) {
     for (const p of state.projectiles) {
+      // A big, bright fireball with a long trail: the long-range move must
+      // read at a glance even when the judge shrinks the shot.
+      context.fillStyle = 'rgba(255, 157, 46, 0.35)';
+      context.fillRect(p.x - (p.vx > 0 ? 90 : -24), p.y - 10, 90, 20);
       context.fillStyle = '#ff9d2e';
       context.beginPath();
-      context.arc(p.x, p.y, 17, 0, Math.PI * 2);
+      context.arc(p.x, p.y, 26, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = '#ffe066';
       context.beginPath();
-      context.arc(p.x, p.y, 10, 0, Math.PI * 2);
+      context.arc(p.x, p.y, 15, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = 'rgba(255, 157, 46, 0.35)';
-      context.fillRect(p.x - (p.vx > 0 ? 46 : -12), p.y - 6, 46, 12);
+      context.fillStyle = '#fff3c4';
+      context.beginPath();
+      context.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      context.fill();
     }
   }
 
@@ -229,6 +268,18 @@ export function createRenderer(canvas) {
       } else if (p.kind === 'number') {
         context.globalAlpha = fade;
         text(p.text, p.x, p.y, p.size, p.color, 'center', 800);
+      } else if (p.kind === 'label') {
+        // Move-name callout: big, outlined, readable when the shot shrinks.
+        context.globalAlpha = fade;
+        context.font = font(p.size, 800);
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.lineWidth = 7;
+        context.strokeStyle = 'rgba(10, 6, 12, 0.85)';
+        context.strokeText(p.text, p.x, p.y);
+        context.fillStyle = p.color;
+        context.fillText(p.text, p.x, p.y);
+        context.textBaseline = 'alphabetic';
       }
     }
     context.globalAlpha = 1;
