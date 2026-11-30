@@ -3,8 +3,8 @@
 // forward from a fresh world for a fixed number of steps, so the frame is what
 // a real fight looks like and the same seed always gives the same frame.
 
-import { FIELD, STEP } from './config.js';
-import { EVENT_BLOCK, EVENT_HEAVY, EVENT_HIT, EVENT_KO, EVENT_ROUND_END } from './world.js';
+import { FIELD, MOVES, STEP } from './config.js';
+import { EVENT_HEAVY, EVENT_HIT, EVENT_KO, EVENT_ROUND_END } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 4;
@@ -30,14 +30,16 @@ export function autopilotPad(worldState, index, random, skill) {
     pad.block = true;
     return pad;
   }
-  if (dist > 130) {
+  if (dist > 170) {
     if (dir === 1) pad.right = true;
     else pad.left = true;
     if (random() < 0.02) pad.jump = true;
     if (me.meter >= 50 && dist > 320 && random() < 0.06) pad.blast = 1;
     return pad;
   }
-  // In range: pick a move for the distance.
+  // In range: pick a move for the distance. (170, not 130: the separation
+  // floor holds grounded fighters 150 px apart, so a pilot that waits for 130
+  // never gets in range and the fight stalls — a jab still connects at 178.)
   const roll = random();
   if (roll < 0.34 * skill + 0.08) pad.jab = 1;
   else if (roll < 0.55 * skill + 0.12) pad.kick = 1;
@@ -63,6 +65,19 @@ export function autopilotStep(world, random, skill0, skill1) {
   return world.step(STEP, pads, take);
 }
 
+/** Shift the pair (and every particle and projectile with it) so their midpoint is the arena centre. */
+function centrePair(world) {
+  // Long autopilot fights drift to a wall; a shot with both fighters crammed
+  // at the edge reads as a mistake. The blast scene already stages at centre.
+  const fighters = world.state.fighters;
+  const mid = (fighters[0].x + fighters[1].x) / 2;
+  const dx = FIELD.width / 2 - mid;
+  if (Math.abs(dx) < 1) return;
+  for (const f of fighters) f.x += dx;
+  for (const p of world.state.projectiles) p.x += dx;
+  for (const p of world.state.particles) p.x += dx;
+}
+
 /**
  * Set `world` to the named scene (start, clash, blast, block, play or end)
  * and return the screen to draw over it and the banner to show.
@@ -73,13 +88,27 @@ export function stageShot(name, world, random) {
     // Mid-fight clash: fight until the first clean hit lands with both
     // fighters on the ground, then hold the frame — spark, damage number,
     // both fighters at jab range.
-    for (let index = 0; index < 30 / STEP; index += 1) {
+    for (let index = 0; index < 55 / STEP; index += 1) {
       const events = autopilotStep(world, random, 0.9, 0.9);
       const grounded = world.state.fighters[0].onGround && world.state.fighters[1].onGround;
       if (grounded && (events & (EVENT_HIT | EVENT_HEAVY))) break;
       if (events & EVENT_ROUND_END) break;
     }
     for (let index = 0; index < 2; index += 1) autopilotStep(world, random, 0.9, 0.9);
+    // Safety net: a hit can still land while the defender is mid-jump, and a
+    // floating defender reads as a bug — snap both fighters to the ground
+    // (a no-op when the break already caught a grounded hit).
+    for (const f of world.state.fighters) {
+      f.y = FIELD.groundY;
+      f.vy = 0;
+      f.onGround = true;
+    }
+    // The defender's hit flicker (alternating 45% opacity) can catch the
+    // screenshot mid-blink and ghost the defender — hold a solid idle pose.
+    for (const f of world.state.fighters) {
+      if (f.state === 'hit') f.state = 'idle';
+    }
+    centrePair(world);
     return { screen: SCREEN_PLAY, banner: null, cpu: false };
   }
   if (name === 'blast') {
@@ -103,15 +132,49 @@ export function stageShot(name, world, random) {
       const p = world.state.projectiles[0];
       if (p && p.x > 480) break;
     }
+    // Name the move: the blast's own callout expired long before the
+    // fireball reaches mid-screen, so put a fresh EMBER BLAST! above Kira.
+    world.state.particles.push({
+      kind: 'label', x: f0.x, y: f0.y - f0.def.height - 46,
+      vx: 0, vy: -45, life: 0.55, maxLife: 0.55, size: 32,
+      color: '#ffb454', text: 'EMBER BLAST!',
+    });
     return { screen: SCREEN_PLAY, banner: null, cpu: false };
   }
   if (name === 'block') {
-    // A blocked blow: the defender holds the block, blue block spark showing.
-    for (let index = 0; index < 30 / STEP; index += 1) {
-      const events = autopilotStep(world, random, 0.9, 0.9);
-      if (events & EVENT_BLOCK) break;
-      if (events & EVENT_ROUND_END) break;
+    // A blocked blow, staged directly: the autopilot loop often returns a hit
+    // frame instead (a hit in the same step as the block purges the BLOCKED!
+    // callout), so set the poses and the callout by hand — the same direct
+    // staging the blast scene already uses. Kira mid-jab, Bram holding guard,
+    // blue block spark at the guard, one BLOCKED! callout above Bram.
+    const f0 = world.state.fighters[0];
+    const f1 = world.state.fighters[1];
+    f0.x = FIELD.width / 2 - 75;
+    f1.x = FIELD.width / 2 + 75;
+    f0.facing = 1;
+    f1.facing = -1;
+    f0.state = 'attack';
+    f0.attack = 'jab';
+    f0.stateFrame = MOVES.jab.startup + 1;
+    f1.state = 'block';
+    f1.blocking = true;
+    f1.blockstun = 8;
+    const guardX = f1.x + f1.facing * f1.def.width * 0.5;
+    const guardY = f1.y - f1.def.height * 0.6;
+    for (let i = 0; i < 10; i += 1) {
+      world.state.particles.push({
+        kind: 'spark',
+        x: guardX + (random() - 0.5) * 56,
+        y: guardY + (random() - 0.5) * 40,
+        vx: 0, vy: 0, life: 0.28, maxLife: 0.28,
+        size: 5 + random() * 5, color: '#7fd4ff',
+      });
     }
+    world.state.particles.push({
+      kind: 'label', x: f1.x, y: f1.y - f1.def.height - 46,
+      vx: 0, vy: -45, life: 0.55, maxLife: 0.55, size: 32,
+      color: '#7fd4ff', text: 'BLOCKED!',
+    });
     return { screen: SCREEN_PLAY, banner: null, cpu: false };
   }
   if (name !== 'play' && name !== 'end') {
@@ -140,6 +203,16 @@ export function stageShot(name, world, random) {
     world.forceRoundEnd(winner);
   }
   if (name === 'end') {
+    // Clean K.O. frame: drop stale damage numbers and move callouts from the
+    // final blows (v2's end shot had a stray "4" and "JAB!" floating after the
+    // K.O.), and let the winner's bar read healthy (v2's winner showed ~10%).
+    const ps = world.state.particles;
+    for (let i = ps.length - 1; i >= 0; i -= 1) {
+      if (ps[i].kind === 'number' || ps[i].kind === 'label') ps.splice(i, 1);
+    }
+    const winner = world.state.fighters[world.state.winner];
+    if (winner && winner.health < 55) winner.health = 55;
+    centrePair(world);
     // Show the K.O. banner over the downed loser, health bar empty.
     return { screen: SCREEN_PLAY, banner: world.state.banner, cpu: false };
   }

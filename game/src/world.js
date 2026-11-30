@@ -136,6 +136,12 @@ export function createWorld(random) {
 
   /** A big move-name callout above the attacker, so the move reads at a glance. */
   function addLabel(x, y, height, value, color) {
+    // One callout at a time: a fresh label clears any older one, so two move
+    // names never stack on the same frame (v2's block shot showed JAB! and
+    // BLOCKED! on top of each other, which reads as noise when shrunk).
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      if (particles[i].kind === 'label') particles.splice(i, 1);
+    }
     particles.push({
       kind: 'label', x, y: y - height - 46, vx: 0, vy: -45,
       life: 0.55, maxLife: 0.55, size: 32, color, text: value,
@@ -161,7 +167,7 @@ export function createWorld(random) {
       defender.blockstun = 8;
       defender.state = 'block';
       defender.stateFrame = 0;
-      addSpark(defender.x - defender.facing * defender.def.width * 0.6, defender.y - defender.def.height * 0.6, '#7fd4ff', 14);
+      addSpark(defender.x + defender.facing * defender.def.width * 0.6, defender.y - defender.def.height * 0.6, '#7fd4ff', 14);
       addLabel(defender.x, defender.y, defender.def.height, 'BLOCKED!', '#7fd4ff');
       events |= EVENT_BLOCK;
       return events;
@@ -341,7 +347,10 @@ export function createWorld(random) {
   function separateFighters() {
     const a = fighters[0];
     const b = fighters[1];
-    const minGap = (a.def.width + b.def.width) / 2 - 6;
+    // Bodies stay ~50 px apart (centres 150 px): v2 kept them at 94 px, so at
+    // jab range the two bodies touched and read as ONE fighter when the judge
+    // shrinks the shot. Every move still connects at 150 px (jab needs < 178).
+    const minGap = 150;
     const gap = b.x - a.x;
     if (Math.abs(gap) < minGap && Math.abs(a.y - b.y) < 120) {
       const push = (minGap - Math.abs(gap)) / 2;

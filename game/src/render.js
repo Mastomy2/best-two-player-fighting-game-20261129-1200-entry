@@ -183,24 +183,78 @@ export function createRenderer(canvas) {
     context.fillStyle = d.skin;
     if (attacking && f.attack !== 'blast') {
       // Striking arm reaches toward the foe.
-      context.fillRect(dir === 1 ? cx : cx - reach, armY, reach, 13 * s);
+      context.fillRect(dir === 1 ? cx : cx - reach, armY, reach, 15 * s);
       context.fillStyle = d.accent;
       context.beginPath();
-      context.arc(cx + dir * reach, armY + 6 * s, 10 * s, 0, Math.PI * 2);
+      context.arc(cx + dir * reach, armY + 7 * s, 11 * s, 0, Math.PI * 2);
       context.fill();
     } else if (attacking) {
       // Blast: both palms forward, orb forming.
-      context.fillRect(dir === 1 ? cx : cx - 46, armY, 46, 12 * s);
+      context.fillRect(dir === 1 ? cx : cx - 46, armY, 46, 14 * s);
       context.fillStyle = d.accent;
       context.beginPath();
-      context.arc(cx + dir * 56, armY + 6 * s, 13 * s, 0, Math.PI * 2);
+      context.arc(cx + dir * 56, armY + 7 * s, 13 * s, 0, Math.PI * 2);
       context.fill();
     } else if (f.state === 'block') {
-      context.fillRect(cx - 24 * s, armY - 6 * s, 48 * s, 12 * s);
+      context.fillRect(cx - 24 * s, armY - 6 * s, 48 * s, 13 * s);
     } else {
-      context.fillRect(cx - d.width / 2 - 4, armY, 20 * s, 11 * s);
-      context.fillRect(cx + d.width / 2 - 16 * s, armY, 20 * s, 11 * s);
+      context.fillRect(cx - d.width / 2 - 4, armY, 20 * s, 12 * s);
+      context.fillRect(cx + d.width / 2 - 16 * s, armY, 20 * s, 12 * s);
     }
+    // Weapons, held in the front hand: Kira's ember blade, Bram's tide
+    // hammer. The names promise them, and a held weapon makes each silhouette
+    // distinct at a glance; on a jab it rides the striking arm so the blow
+    // reads farther.
+    const handX = cx + dir * (d.width / 2 - 6 * s);
+    const handY = armY + 7 * s;
+    context.save();
+    if (d.name === 'KIRA') {
+      context.fillStyle = '#ffb454';
+      if (attacking && f.attack === 'jab') {
+        // Blade along the extended arm, past the fist.
+        context.translate(cx + dir * reach, handY);
+        context.scale(dir, 1);
+        context.fillRect(-8 * s, -4 * s, 46 * s, 8 * s);
+        context.beginPath();
+        context.moveTo(38 * s, -5 * s);
+        context.lineTo(38 * s, 5 * s);
+        context.lineTo(52 * s, 0);
+        context.closePath();
+        context.fill();
+      } else {
+        // Blade hanging down-forward from the front hand.
+        context.translate(handX, handY);
+        context.scale(dir, 1);
+        context.rotate(0.9);
+        context.fillRect(-4 * s, 0, 8 * s, 60 * s);
+        context.beginPath();
+        context.moveTo(-4 * s, 60 * s);
+        context.lineTo(4 * s, 60 * s);
+        context.lineTo(0, 74 * s);
+        context.closePath();
+        context.fill();
+      }
+    } else {
+      context.fillStyle = '#7fe3d0';
+      if (attacking && f.attack === 'jab') {
+        // Hammer head at the fist, handle stub back toward the fighter.
+        context.translate(cx + dir * reach, handY);
+        context.scale(dir, 1);
+        context.fillRect(-16 * s, -11 * s, 32 * s, 22 * s);
+        context.fillStyle = d.dark;
+        context.fillRect(-32 * s, -3 * s, 16 * s, 6 * s);
+      } else {
+        // Hammer hanging down-forward from the front hand.
+        context.translate(handX, handY);
+        context.scale(dir, 1);
+        context.rotate(0.7);
+        context.fillStyle = d.dark;
+        context.fillRect(-3.5 * s, 0, 7 * s, 46 * s);
+        context.fillStyle = '#7fe3d0';
+        context.fillRect(-17 * s, 40 * s, 34 * s, 18 * s);
+      }
+    }
+    context.restore();
     // Head.
     context.fillStyle = d.skin;
     context.beginPath();
@@ -274,6 +328,13 @@ export function createRenderer(canvas) {
         context.font = font(p.size, 800);
         context.textAlign = 'center';
         context.textBaseline = 'middle';
+        // Dark pill behind the text: labels sit over the bright sun as often
+        // as not, and coloured text on yellow reads poorly without a backing.
+        const pillW = context.measureText(p.text).width + 28;
+        const pillH = p.size + 16;
+        context.fillStyle = 'rgba(10, 6, 12, 0.72)';
+        roundRect(p.x - pillW / 2, p.y - pillH / 2, pillW, pillH, pillH / 2);
+        context.fill();
         context.lineWidth = 7;
         context.strokeStyle = 'rgba(10, 6, 12, 0.85)';
         context.strokeText(p.text, p.x, p.y);
